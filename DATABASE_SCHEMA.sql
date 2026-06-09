@@ -18,6 +18,10 @@ CREATE TABLE IF NOT EXISTS users (
   bio TEXT,
   profile_image TEXT,
   user_type TEXT NOT NULL CHECK (user_type IN ('buyer', 'seller', 'admin')),
+  two_factor_enabled BOOLEAN DEFAULT FALSE,
+  two_factor_secret TEXT,
+  recovery_token TEXT,
+  recovery_expires TIMESTAMP WITH TIME ZONE,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );

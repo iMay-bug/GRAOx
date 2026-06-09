@@ -11,6 +11,7 @@ import { Cart } from './pages/Cart';
 import { SellerDashboard } from './pages/SellerDashboard';
 import { AdminPanel } from './pages/AdminPanel';
 import { Chatbot } from './components/Chatbot';
+import { EmailSimulator } from './components/EmailSimulator';
 
 function AppContent() {
   const { user, loading, adminSession, stopImpersonating } = useAuth();
@@ -102,8 +103,11 @@ function AppContent() {
         </Routes>
       </main>
 
-      {/* Global Interactive AGROx Chatbot */}
+      {/* Global Interactive GRAOx Chatbot */}
       <Chatbot />
+      
+      {/* Global Email Simulator Overlay */}
+      <EmailSimulator />
     </div>
   );
 }

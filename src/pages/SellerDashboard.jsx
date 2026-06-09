@@ -1,21 +1,26 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useProducts } from '../context/ProductContext';
-import { Edit2, Trash2, Plus, X } from 'lucide-react';
+import { Edit2, Trash2, Plus, X, Upload, ShoppingBag, CheckCircle2, Clock } from 'lucide-react';
 import { EditProfileModal } from '../components/EditProfileModal';
+import { uploadProductImage } from '../lib/supabase';
 
 export const SellerDashboard = () => {
   const { user, updateProfile } = useAuth();
-  const { getSellerProducts, addProduct, updateProduct, deleteProduct } = useProducts();
+  const { getSellerProducts, addProduct, updateProduct, deleteProduct, getSellerOrders, updateOrderStatus } = useProducts();
   const [showModal, setShowModal] = useState(false);
   const [showEditProfile, setShowEditProfile] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const [orders, setOrders] = useState([]);
+  const [activeTab, setActiveTab] = useState('products'); // 'products' ou 'orders'
   const [formData, setFormData] = useState({
     name: '',
     price: '',
     shipping: '',
     description: '',
     details: '',
+    image: null,
   });
   const [profileImage, setProfileImage] = useState(
     user?.profileImage || 
@@ -25,16 +30,57 @@ export const SellerDashboard = () => {
   );
 
   useEffect(() => {
-    if (user?.profileImage) {
-      setProfileImage(user.profileImage);
+    if (user?.id) {
+      loadSellerOrders();
     }
-  }, [user?.profileImage]);
+  }, [user?.id]);
+
+  const loadSellerOrders = async () => {
+    const sellerOrders = await getSellerOrders(user?.id);
+    setOrders(sellerOrders);
+  };
+
+  const handleStatusChange = async (orderId, newStatus) => {
+    const updated = await updateOrderStatus(orderId, newStatus);
+    if (updated) {
+      await loadSellerOrders();
+    }
+  };
 
   const sellerProducts = getSellerProducts(user?.id);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
+  };
+
+  const handleImageSelect = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Validar tipo de arquivo
+    if (!file.type.startsWith('image/')) {
+      alert('Por favor, selecione uma imagem válida');
+      return;
+    }
+
+    // Validar tamanho (máximo 5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      alert('Arquivo muito grande. Máximo 5MB');
+      return;
+    }
+
+    setUploading(true);
+    try {
+      const tempId = Math.random().toString(36).substr(2, 9);
+      const imageUrl = await uploadProductImage(tempId, file);
+      setFormData(prev => ({ ...prev, image: imageUrl }));
+    } catch (err) {
+      alert('Erro ao fazer upload da imagem');
+      console.error('Upload error:', err);
+    } finally {
+      setUploading(false);
+    }
   };
 
   const handleSubmit = (e) => {
@@ -50,6 +96,7 @@ export const SellerDashboard = () => {
         ...formData,
         price: parseFloat(formData.price),
         shipping: parseFloat(formData.shipping),
+        image: formData.image || 'https://images.unsplash.com/photo-1574943320219-553eb213f72d?w=400&h=400&fit=crop',
       });
       setEditingId(null);
     } else {
@@ -57,11 +104,11 @@ export const SellerDashboard = () => {
         ...formData,
         price: parseFloat(formData.price),
         shipping: parseFloat(formData.shipping),
+        image: formData.image || 'https://images.unsplash.com/photo-1574943320219-553eb213f72d?w=400&h=400&fit=crop',
         sellerId: user?.id,
-        seller: user?.email,
-        image: 'https://images.unsplash.com/photo-1574943320219-553eb213f72d?w=400&h=400&fit=crop',
-        rating: 4.5,
-        reviews: 0,
+        sellerName: user?.name || user?.email,
+        sellerEmail: user?.email,
+        sellerImage: user?.profileImage || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&h=200&fit=crop',
       });
     }
 
@@ -71,6 +118,7 @@ export const SellerDashboard = () => {
       shipping: '',
       description: '',
       details: '',
+      image: null,
     });
     setShowModal(false);
   };
@@ -102,6 +150,7 @@ export const SellerDashboard = () => {
       shipping: '',
       description: '',
       details: '',
+      image: null,
     });
   };
 
@@ -109,6 +158,36 @@ export const SellerDashboard = () => {
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 transition-colors duration-250">
       <div className="max-w-7xl mx-auto px-4 py-8">
         {/* Header */}
+        <div className="flex justify-between items-center mb-8">
+          <div>
+            <h1 className="text-4xl font-extrabold text-zinc-900 dark:text-white mb-2 tracking-tight">Minha Loja</h1>
+            <p className="text-zinc-500 dark:text-zinc-400">Gerenciar seus produtos e vendas</p>
+          </div>
+        </div>
+
+        {/* Tabs */}
+        <div className="flex gap-4 mb-8 border-b border-zinc-200 dark:border-zinc-800">
+          <button
+            onClick={() => setActiveTab('products')}
+            className={`px-4 py-3 font-bold text-sm transition border-b-2 ${
+              activeTab === 'products'
+                ? 'border-emerald-500 text-emerald-600 dark:text-emerald-400'
+                : 'border-transparent text-zinc-600 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
+            }`}
+          >
+            📦 Produtos ({getSellerProducts(user?.id).length})
+          </button>
+          <button
+            onClick={() => setActiveTab('orders')}
+            className={`px-4 py-3 font-bold text-sm transition border-b-2 flex items-center gap-2 ${
+              activeTab === 'orders'
+                ? 'border-emerald-500 text-emerald-600 dark:text-emerald-400'
+                : 'border-transparent text-zinc-600 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
+            }`}
+          >
+            <ShoppingBag size={18} /> Pedidos ({orders.length})
+          </button>
+        </div>
         <div className="flex justify-between items-center mb-8">
           <div>
             <h1 className="text-4xl font-extrabold text-zinc-900 dark:text-white mb-2 tracking-tight">Minha Loja</h1>
@@ -177,63 +256,133 @@ export const SellerDashboard = () => {
           </div>
         </div>
 
-        {/* Products List */}
+        {/* Products List or Orders Section */}
+        {activeTab === 'products' ? (
         <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm overflow-hidden">
-          <div className="px-6 py-5 border-b border-zinc-200 dark:border-zinc-800">
+          <div className="px-6 py-5 border-b border-zinc-200 dark:border-zinc-800 flex justify-between items-center">
             <h2 className="text-xl font-bold text-zinc-900 dark:text-white">Meus Produtos Cadastrados</h2>
+            <button
+              onClick={() => {
+                setEditingId(null);
+                setFormData({
+                  name: '',
+                  price: '',
+                  shipping: '',
+                  description: '',
+                  details: '',
+                });
+                setShowModal(true);
+              }}
+              className="flex items-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white px-4 py-2 rounded-lg font-semibold shadow-md hover:shadow-lg transition text-sm"
+            >
+              <Plus size={16} />
+              Novo Produto
+            </button>
           </div>
 
           {sellerProducts.length > 0 ? (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-zinc-200 dark:border-zinc-800 text-zinc-500 text-xs font-bold uppercase tracking-wider bg-zinc-50/50 dark:bg-zinc-900/20">
-                    <th className="py-4 px-6">Produto</th>
-                    <th className="py-4 px-6">Preço</th>
-                    <th className="py-4 px-6">Frete unitário</th>
-                    <th className="py-4 px-6 text-center">Ações</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                  {sellerProducts.map(product => (
-                    <tr key={product.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-900/30 transition-colors">
-                      <td className="py-4 px-6">
-                        <div>
-                          <p className="font-bold text-zinc-900 dark:text-white">{product.name}</p>
-                          <p className="text-xs text-zinc-400 dark:text-zinc-500 mt-1 line-clamp-1 max-w-sm">{product.description}</p>
-                        </div>
-                      </td>
-                      <td className="py-4 px-6">
-                        <p className="font-extrabold text-emerald-600 dark:text-emerald-400">
+            <>
+              {/* Desktop View */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-zinc-200 dark:border-zinc-800 text-zinc-500 text-xs font-bold uppercase tracking-wider bg-zinc-50/50 dark:bg-zinc-900/20">
+                      <th className="py-4 px-6">Produto</th>
+                      <th className="py-4 px-6">Preço</th>
+                      <th className="py-4 px-6">Frete unitário</th>
+                      <th className="py-4 px-6 text-center">Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+                    {sellerProducts.map(product => (
+                      <tr key={product.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-900/30 transition-colors">
+                        <td className="py-4 px-6">
+                          <div>
+                            <p className="font-bold text-zinc-900 dark:text-white">{product.name}</p>
+                            <p className="text-xs text-zinc-400 dark:text-zinc-500 mt-1 line-clamp-1 max-w-sm">{product.description}</p>
+                          </div>
+                        </td>
+                        <td className="py-4 px-6">
+                          <p className="font-extrabold text-emerald-600 dark:text-emerald-400">
+                            R$ {product.price.toFixed(2)}
+                          </p>
+                        </td>
+                        <td className="py-4 px-6 text-zinc-650 dark:text-zinc-300 font-medium">
+                          R$ {product.shipping.toFixed(2)}
+                        </td>
+                        <td className="py-4 px-6">
+                          <div className="flex justify-center gap-2">
+                            <button
+                              onClick={() => handleEdit(product)}
+                              className="p-2 text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg transition"
+                              title="Editar produto"
+                            >
+                              <Edit2 size={16} />
+                            </button>
+                            <button
+                              onClick={() => handleDelete(product.id)}
+                              className="p-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg transition"
+                              title="Deletar produto"
+                            >
+                              <Trash2 size={16} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile View */}
+              <div className="block md:hidden px-4 divide-y divide-zinc-200 dark:divide-zinc-800">
+                {sellerProducts.map(product => (
+                  <div key={product.id} className="py-5 flex flex-col gap-3">
+                    <div className="flex justify-between items-start gap-2">
+                      <div>
+                        <h3 className="font-bold text-zinc-900 dark:text-white text-base">
+                          {product.name}
+                        </h3>
+                        <p className="text-xs text-zinc-400 dark:text-zinc-500 mt-0.5 line-clamp-2">
+                          {product.description || 'Sem descrição.'}
+                        </p>
+                      </div>
+                      <div className="flex gap-1 shrink-0">
+                        <button
+                          onClick={() => handleEdit(product)}
+                          className="p-2 text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-xl transition"
+                          title="Editar"
+                        >
+                          <Edit2 size={16} />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(product.id)}
+                          className="p-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-xl transition"
+                          title="Deletar"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between bg-zinc-50 dark:bg-zinc-950 p-3.5 rounded-2xl border border-zinc-150 dark:border-zinc-850">
+                      <div>
+                        <span className="text-[10px] text-zinc-400 uppercase font-bold tracking-wider">Preço</span>
+                        <p className="font-extrabold text-emerald-650 dark:text-emerald-400 text-sm mt-0.5">
                           R$ {product.price.toFixed(2)}
                         </p>
-                      </td>
-                      <td className="py-4 px-6 text-zinc-650 dark:text-zinc-300 font-medium">
-                        R$ {product.shipping.toFixed(2)}
-                      </td>
-                      <td className="py-4 px-6">
-                        <div className="flex justify-center gap-2">
-                          <button
-                            onClick={() => handleEdit(product)}
-                            className="p-2 text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg transition"
-                            title="Editar produto"
-                          >
-                            <Edit2 size={16} />
-                          </button>
-                          <button
-                            onClick={() => handleDelete(product.id)}
-                            className="p-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg transition"
-                            title="Deletar produto"
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-[10px] text-zinc-400 uppercase font-bold tracking-wider">Frete Unitário</span>
+                        <p className="font-semibold text-zinc-700 dark:text-zinc-300 text-sm mt-0.5">
+                          R$ {product.shipping.toFixed(2)}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
           ) : (
             <div className="text-center py-20 px-6">
               <p className="text-zinc-500 dark:text-zinc-400 mb-6 font-medium">Nenhum produto cadastrado por você ainda.</p>
@@ -246,9 +395,93 @@ export const SellerDashboard = () => {
             </div>
           )}
         </div>
-      </div>
+        ) : (
+        /* Orders Section */
+        <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm overflow-hidden">
+          <div className="px-6 py-5 border-b border-zinc-200 dark:border-zinc-800">
+            <h2 className="text-xl font-bold text-zinc-900 dark:text-white flex items-center gap-2">
+              <ShoppingBag size={20} /> Pedidos Recebidos
+            </h2>
+          </div>
 
-      {/* Modal Adicionar/Editar Produto */}
+          {orders.length > 0 ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-zinc-200 dark:border-zinc-800 text-zinc-500 text-xs font-bold uppercase tracking-wider bg-zinc-50/50 dark:bg-zinc-900/20">
+                    <th className="py-4 px-6">Comprador</th>
+                    <th className="py-4 px-6">Produto</th>
+                    <th className="py-4 px-6">Qtd</th>
+                    <th className="py-4 px-6">Total</th>
+                    <th className="py-4 px-6">Frete</th>
+                    <th className="py-4 px-6">Status</th>
+                    <th className="py-4 px-6">Ações</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+                  {orders.map(order => (
+                    <tr key={order.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-850/50 transition">
+                      <td className="py-4 px-6">
+                        <div className="text-sm font-semibold text-zinc-900 dark:text-white">{order.buyer_name}</div>
+                        <div className="text-xs text-zinc-500 dark:text-zinc-400">{order.buyer_phone}</div>
+                      </td>
+                      <td className="py-4 px-6 text-sm font-semibold text-zinc-900 dark:text-white max-w-xs truncate">
+                        {order.product_id}
+                      </td>
+                      <td className="py-4 px-6 text-sm font-bold text-zinc-900 dark:text-white">
+                        {order.quantity}x
+                      </td>
+                      <td className="py-4 px-6 text-sm font-bold text-emerald-600 dark:text-emerald-400">
+                        R$ {order.total_cost?.toFixed(2) || (order.price_at_purchase * order.quantity).toFixed(2)}
+                      </td>
+                      <td className="py-4 px-6 text-sm font-semibold text-zinc-900 dark:text-white">
+                        {order.shipping_type === 'seller' && '🛵'}
+                        {order.shipping_type === 'company' && '🚚'}
+                        {order.shipping_type === 'site' && '✈️'}
+                        {' '}R$ {order.shipping_cost?.toFixed(2)}
+                      </td>
+                      <td className="py-4 px-6">
+                        <select
+                          value={order.status}
+                          onChange={(e) => handleStatusChange(order.id, e.target.value)}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer border transition ${
+                            order.status === 'pending' ? 'bg-yellow-100 dark:bg-yellow-950 text-yellow-800 dark:text-yellow-200 border-yellow-300 dark:border-yellow-700' :
+                            order.status === 'processing' ? 'bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-200 border-blue-300 dark:border-blue-700' :
+                            order.status === 'shipped' ? 'bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-200 border-purple-300 dark:border-purple-700' :
+                            order.status === 'delivered' ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200 border-emerald-300 dark:border-emerald-700' :
+                            'bg-red-100 dark:bg-red-950 text-red-800 dark:text-red-200 border-red-300 dark:border-red-700'
+                          }`}
+                        >
+                          <option value="pending">⏳ Pendente</option>
+                          <option value="processing">⚙️ Processando</option>
+                          <option value="shipped">📦 Enviado</option>
+                          <option value="delivered">✅ Entregue</option>
+                          <option value="cancelled">❌ Cancelado</option>
+                        </select>
+                      </td>
+                      <td className="py-4 px-6">
+                        <button
+                          onClick={() => alert(`Detalhes do pedido:\n\nEndereço: ${order.street}, ${order.number}\n${order.neighborhood}, ${order.city} - ${order.state}\nCEP: ${order.zip_code}\n\nEmail: ${order.buyer_email}`)}
+                          className="text-emerald-600 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300 font-semibold text-sm"
+                        >
+                          📍 Ver
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="text-center py-20 px-6">
+              <ShoppingBag size={48} className="mx-auto text-zinc-300 dark:text-zinc-700 mb-4" />
+              <p className="text-zinc-500 dark:text-zinc-400 font-medium">Nenhum pedido recebido ainda.</p>
+              <p className="text-zinc-400 dark:text-zinc-500 text-sm mt-2">Quando você receber pedidos, eles aparecerão aqui.</p>
+            </div>
+          )}
+        </div>
+        )}
+      </div>
       {showModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50 animate-fade-in">
           <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto">
@@ -308,6 +541,47 @@ export const SellerDashboard = () => {
                     className="w-full px-4 py-2.5 border border-zinc-250 dark:border-zinc-750 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:bg-zinc-950 dark:text-white text-sm"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-zinc-500 dark:text-zinc-400 mb-2 uppercase tracking-wide">
+                  Imagem do Produto
+                </label>
+                <div className="flex gap-3">
+                  {formData.image ? (
+                    <div className="relative w-20 h-20 rounded-lg overflow-hidden border-2 border-emerald-500">
+                      <img 
+                        src={formData.image} 
+                        alt="Preview" 
+                        className="w-full h-full object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setFormData(prev => ({ ...prev, image: null }))}
+                        className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 hover:opacity-100 transition"
+                      >
+                        <X size={20} className="text-white" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="w-20 h-20 rounded-lg bg-zinc-100 dark:bg-zinc-850 border-2 border-dashed border-zinc-300 dark:border-zinc-700 flex items-center justify-center">
+                      <Upload size={20} className="text-zinc-400" />
+                    </div>
+                  )}
+                  <label className="flex-1 flex items-center">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleImageSelect}
+                      disabled={uploading}
+                      className="hidden"
+                    />
+                    <span className="inline-block w-full px-4 py-2.5 border border-dashed border-zinc-300 dark:border-zinc-700 rounded-xl text-center cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-850 transition text-xs font-semibold text-zinc-600 dark:text-zinc-400 disabled:opacity-50">
+                      {uploading ? 'Enviando...' : 'Clique para escolher'}
+                    </span>
+                  </label>
+                </div>
+                <p className="text-[11px] text-zinc-400 mt-2">JPG, PNG ou GIF. Máximo 5MB.</p>
               </div>
 
               <div>

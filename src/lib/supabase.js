@@ -8,10 +8,15 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 // Upload profile image to Supabase Storage
 export const uploadProfileImage = async (userId, file) => {
   try {
+    if (!userId) {
+      throw new Error('User ID é necessário para fazer upload de imagem');
+    }
+
     const fileExt = file.name.split('.').pop();
-    const fileName = `${userId || 'user'}-${Date.now()}.${fileExt}`;
+    const fileName = `${userId}-${Date.now()}.${fileExt}`;
     const filePath = fileName;
 
+    // Fazer upload do arquivo
     const { data, error } = await supabase.storage
       .from('profile-images')
       .upload(filePath, file, {
@@ -19,17 +24,25 @@ export const uploadProfileImage = async (userId, file) => {
         upsert: true,
       });
 
-    if (error) throw error;
+    if (error) {
+      console.error('Storage upload error:', error);
+      throw error;
+    }
 
-    // Get public URL
+    // Obter URL pública
     const { data: publicData } = supabase.storage
       .from('profile-images')
       .getPublicUrl(filePath);
 
+    if (!publicData?.publicUrl) {
+      throw new Error('Não foi possível gerar URL pública da imagem');
+    }
+
+    console.log('Image uploaded successfully:', publicData.publicUrl);
     return publicData.publicUrl;
   } catch (error) {
     console.error('Error uploading image:', error);
-    throw error;
+    throw new Error(`Erro ao fazer upload: ${error.message || 'Desconhecido'}`);
   }
 };
 
@@ -44,5 +57,46 @@ export const deleteProfileImage = async (filePath) => {
   } catch (error) {
     console.error('Error deleting image:', error);
     throw error;
+  }
+};
+
+// Upload product image to Supabase Storage
+export const uploadProductImage = async (productId, file) => {
+  try {
+    if (!productId) {
+      throw new Error('Product ID é necessário para fazer upload de imagem');
+    }
+
+    const fileExt = file.name.split('.').pop();
+    const fileName = `product-${productId}-${Date.now()}.${fileExt}`;
+    const filePath = fileName;
+
+    // Fazer upload do arquivo
+    const { data, error } = await supabase.storage
+      .from('profile-images')
+      .upload(filePath, file, {
+        cacheControl: '3600',
+        upsert: true,
+      });
+
+    if (error) {
+      console.error('Storage upload error:', error);
+      throw error;
+    }
+
+    // Obter URL pública
+    const { data: publicData } = supabase.storage
+      .from('profile-images')
+      .getPublicUrl(filePath);
+
+    if (!publicData?.publicUrl) {
+      throw new Error('Não foi possível gerar URL pública da imagem');
+    }
+
+    console.log('Product image uploaded successfully:', publicData.publicUrl);
+    return publicData.publicUrl;
+  } catch (error) {
+    console.error('Error uploading product image:', error);
+    throw new Error(`Erro ao fazer upload: ${error.message || 'Desconhecido'}`);
   }
 };

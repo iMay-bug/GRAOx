@@ -13,7 +13,7 @@ export const Chatbot = () => {
     {
       id: 'welcome',
       sender: 'bot',
-      text: 'Olá! Sou o assistente virtual do **AGROx** 🌾. Estou aqui para ajudar você a encontrar sementes, fertilizantes, entender o frete ou tirar qualquer dúvida. Como posso ajudar hoje?',
+      text: 'Olá! Sou o assistente virtual do **GRAOx** 🌾. Estou aqui para ajudar você a encontrar sementes, fertilizantes, entender o frete ou tirar qualquer dúvida. Como posso ajudar hoje?',
       timestamp: new Date()
     }
   ]);
@@ -106,7 +106,7 @@ export const Chatbot = () => {
     // Quick Action: LIST ALL PRODUCTS
     if (text === 'produtos' || text.includes('listar produtos') || text.includes('quais produtos') || text.includes('o que tem à venda') || text.includes('catalogo') || text.includes('catálogo') || text.includes('loja')) {
       return {
-        text: `${namePrefix}Aqui está o catálogo completo de insumos agrícolas disponíveis no **AGROx**! Você pode clicar em qualquer um para ver especificações e calcular frete:`,
+        text: `${namePrefix}Aqui está o catálogo completo de insumos agrícolas disponíveis no **GRAOx**! Você pode clicar em qualquer um para ver especificações e calcular frete:`,
         type: 'products',
         productsList: products
       };
@@ -123,7 +123,7 @@ export const Chatbot = () => {
     // Quick Action: PAYMENTS
     if (text === 'pagamento' || text.includes('formas de pagamento') || text.includes('cartao') || text.includes('cartão') || text.includes('pix') || text.includes('boleto')) {
       return {
-        text: `${namePrefix}No **AGROx** tornamos o pagamento simples e seguro! Aceitamos:\n\n• **⚡ PIX:** Com aprovação imediata para agilizar o envio.\n• **💳 Cartão de Crédito:** Parcelamento em até 12x sem juros (todas as bandeiras).\n• **📄 Boleto Bancário:** À vista, compensação em até 48 horas úteis.`,
+        text: `${namePrefix}No **GRAOx** tornamos o pagamento simples e seguro! Aceitamos:\n\n• **⚡ PIX:** Com aprovação imediata para agilizar o envio.\n• **💳 Cartão de Crédito:** Parcelamento em até 12x sem juros (todas as bandeiras).\n• **📄 Boleto Bancário:** À vista, compensação em até 48 horas úteis.`,
         type: 'text'
       };
     }
@@ -131,7 +131,7 @@ export const Chatbot = () => {
     // Quick Action: DISCOUNT COUPON
     if (text === 'cupom' || text.includes('desconto') || text.includes('promoção') || text.includes('cupom de desconto') || text.includes('barato')) {
       return {
-        text: `${namePrefix}Parabéns! Preparei um cupom especial para você economizar hoje!\n\nUse o código **AGROX10** no campo de cupom ao finalizar suas compras para ganhar **10% de desconto** em qualquer insumo agrícola! 🎁`,
+        text: `${namePrefix}Parabéns! Preparei um cupom especial para você economizar hoje!\n\nUse o código **GRAOX10** no campo de cupom ao finalizar suas compras para ganhar **10% de desconto** em qualquer insumo agrícola! 🎁`,
         type: 'text'
       };
     }
@@ -139,7 +139,7 @@ export const Chatbot = () => {
     // Quick Action: SUPPORT
     if (text === 'suporte' || text.includes('falar com suporte') || text.includes('contato') || text.includes('telefone') || text.includes('email') || text.includes('ajuda')) {
       return {
-        text: `${namePrefix}Nossa equipe técnica e comercial está sempre pronta para ajudar você:\n\n• 📧 **E-mail:** suporte@agrox.com\n• 📞 **Telefone/WhatsApp:** (11) 99999-8888\n• 🕒 **Horário:** Segunda a Sexta, das 08:00 às 18:00.`,
+        text: `${namePrefix}Nossa equipe técnica e comercial está sempre pronta para ajudar você:\n\n• 📧 **E-mail:** suporte@graox.com\n• 📞 **Telefone/WhatsApp:** (11) 99999-8888\n• 🕒 **Horário:** Segunda a Sexta, das 08:00 às 18:00.`,
         type: 'text'
       };
     }
@@ -204,7 +204,7 @@ export const Chatbot = () => {
     // Standard Conversational Greetings
     if (text.includes('olá') || text.includes('oi') || text.includes('ola') || text.includes('como vai') || text.includes('hello') || text.includes('bom dia') || text.includes('boa tarde')) {
       return {
-        text: `Olá! Fico muito contente em falar com você. Sou o assistente de campo do **AGROx**! 🌾\n\nComo posso ajudar você hoje nas suas escolhas agrícolas? Escolha uma opção abaixo ou me diga seu nome!`,
+        text: `Olá! Fico muito contente em falar com você. Sou o assistente de campo do **GRAOx**! 🌾\n\nComo posso ajudar você hoje nas suas escolhas agrícolas? Escolha uma opção abaixo ou me diga seu nome!`,
         type: 'text'
       };
     }
@@ -218,7 +218,7 @@ export const Chatbot = () => {
 
     // Default Fallback
     return {
-      text: `${namePrefix}Entendi sua mensagem. Sou o assistente de campo digital especializado da **AGROx**. Para te ajudar melhor, você pode:\n\n1. Escrever o nome de um produto (ex: **"milho"** ou **"adubo"**).\n2. Escrever uma cultura (ex: **"soja"** ou **"café"**).\n3. Clicar em um dos atalhos rápidos de navegação e ofertas abaixo!`,
+      text: `${namePrefix}Entendi sua mensagem. Sou o assistente de campo digital especializado da **GRAOx**. Para te ajudar melhor, você pode:\\n\\n1. Escrever o nome de um produto (ex: **"milho"** ou **"adubo"**).\\n2. Escrever uma cultura (ex: **"soja"** ou **"café"**).\\n3. Clicar em um dos atalhos rápidos de navegação e ofertas abaixo!`,
       type: 'text'
     };
   };
@@ -251,7 +251,7 @@ export const Chatbot = () => {
               </div>
               <div>
                 <h3 className="font-bold text-sm tracking-wide flex items-center gap-1.5">
-                  Assistente AGROx
+                  Assistente GRAOx
                   <Sparkles size={13} className="text-yellow-300 animate-pulse" />
                 </h3>
                 <p className="text-[10px] text-emerald-100 font-medium">Suporte Técnico & Consultoria de Campo</p>
@@ -388,7 +388,7 @@ export const Chatbot = () => {
       <button
         onClick={() => setIsOpen(!isOpen)}
         className="w-14 h-14 bg-gradient-to-tr from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white rounded-full flex items-center justify-center shadow-lg hover:shadow-xl hover:scale-105 transition-all duration-200 relative group border border-emerald-400/20"
-        title="Assistente de Campo AGROx"
+        title="Assistente de Campo GRAOx"
       >
         {isOpen ? (
           <X size={26} className="animate-fade-in" />

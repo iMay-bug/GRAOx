@@ -147,7 +147,7 @@ export const ProductProvider = ({ children }) => {
   const addProduct = async (product) => {
     const newId = Math.random().toString(36).substr(2, 9);
     
-    // Default image if missing
+    // Use provided image or default
     const productImg = product.image || 'https://images.unsplash.com/photo-1574943320219-553eb213f72d?w=400&h=400&fit=crop';
     
     const newProductObj = {
@@ -156,12 +156,12 @@ export const ProductProvider = ({ children }) => {
       price: parseFloat(product.price),
       shipping: parseFloat(product.shipping),
       image: productImg,
-      seller: product.seller || 'Vendedor Agro',
-      sellerName: product.sellerName || 'Produtor Agro',
+      seller: product.sellerEmail || 'vendedor@agro.com',
+      sellerName: product.sellerName || 'Produtor',
       sellerImage: product.sellerImage || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&h=200&fit=crop',
-      description: product.description,
-      details: product.details,
-      rating: 4.5,
+      description: product.description || '',
+      details: product.details || '',
+      rating: 5.0,
       reviews: 0,
       sellerId: product.sellerId,
       comments: [],
@@ -175,20 +175,24 @@ export const ProductProvider = ({ children }) => {
           price: parseFloat(product.price),
           shipping: parseFloat(product.shipping),
           image: productImg,
-          seller: product.seller || 'Vendedor Agro',
-          seller_name: product.sellerName || 'Produtor Agro',
-          seller_image: product.sellerImage || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&h=200&fit=crop',
-          description: product.description,
-          details: product.details,
-          rating: 4.5,
-          reviews: 0,
           seller_id: product.sellerId,
+          seller_name: product.sellerName || 'Produtor',
+          seller_email: product.sellerEmail || 'vendedor@agro.com',
+          seller_image: product.sellerImage || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&h=200&fit=crop',
+          description: product.description || '',
+          details: product.details || '',
+          category: 'Produtos',
+          rating: 5.0,
+          reviews_count: 0,
+          stock: 999,
+          status: 'active',
         }]);
 
         if (error) throw error;
+        console.log('✅ Produto salvo no Supabase:', newId);
       }
     } catch (err) {
-      console.warn('Failed to save product in Supabase, saving locally:', err);
+      console.error('❌ Erro ao salvar produto no Supabase:', err);
     }
 
     const updatedList = [...products, newProductObj];
@@ -274,16 +278,16 @@ export const ProductProvider = ({ children }) => {
     }
   };
 
-  const removeFromCart = (productId, shippingMethod) => {
-    setCart(cart.filter(item => !(item.id === productId && (item.shippingMethod || 'system') === shippingMethod)));
+  const removeFromCart = (productId) => {
+    setCart(cart.filter(item => item.id !== productId));
   };
 
-  const updateCartQuantity = (productId, shippingMethod, quantity) => {
+  const updateCartQuantity = (productId, quantity) => {
     if (quantity <= 0) {
-      removeFromCart(productId, shippingMethod);
+      removeFromCart(productId);
     } else {
       setCart(cart.map(item =>
-        item.id === productId && (item.shippingMethod || 'system') === shippingMethod
+        item.id === productId
           ? { ...item, quantity }
           : item
       ));
@@ -324,6 +328,105 @@ export const ProductProvider = ({ children }) => {
 
   const clearCart = () => {
     setCart([]);
+  };
+
+  // ============= ORDER FUNCTIONS =============
+  const createOrder = async (orderData) => {
+    const orderId = 'order-' + Math.random().toString(36).substr(2, 9);
+    
+    try {
+      if (supabase) {
+        const { error } = await supabase
+          .from('orders')
+          .insert([{
+            id: orderId,
+            buyer_id: orderData.buyerId,
+            seller_id: orderData.sellerId,
+            product_id: orderData.productId,
+            quantity: orderData.quantity,
+            price_at_purchase: orderData.priceAtPurchase,
+            shipping_cost: orderData.shippingCost,
+            total_cost: orderData.totalCost,
+            shipping_type: orderData.shippingType,
+            street: orderData.street,
+            number: orderData.number,
+            neighborhood: orderData.neighborhood,
+            city: orderData.city,
+            state: orderData.state,
+            zip_code: orderData.zipCode,
+            buyer_name: orderData.buyerName,
+            buyer_phone: orderData.buyerPhone,
+            buyer_email: orderData.buyerEmail,
+            status: 'pending',
+          }]);
+
+        if (error) throw error;
+      }
+
+      // Limpar item do carrinho
+      removeFromCart(orderData.productId);
+      
+      return orderId;
+    } catch (error) {
+      console.error('Erro ao criar pedido:', error);
+      throw error;
+    }
+  };
+
+  const getSellerOrders = async (sellerId) => {
+    try {
+      if (supabase) {
+        const { data, error } = await supabase
+          .from('orders')
+          .select('*')
+          .eq('seller_id', sellerId)
+          .order('created_at', { ascending: false });
+
+        if (error) throw error;
+        return data || [];
+      }
+      return [];
+    } catch (error) {
+      console.error('Erro ao buscar pedidos do vendedor:', error);
+      return [];
+    }
+  };
+
+  const updateOrderStatus = async (orderId, newStatus) => {
+    try {
+      if (supabase) {
+        const { error } = await supabase
+          .from('orders')
+          .update({ status: newStatus, updated_at: new Date().toISOString() })
+          .eq('id', orderId);
+
+        if (error) throw error;
+        return true;
+      }
+      return false;
+    } catch (error) {
+      console.error('Erro ao atualizar status do pedido:', error);
+      return false;
+    }
+  };
+
+  const getBuyerOrders = async (buyerId) => {
+    try {
+      if (supabase) {
+        const { data, error } = await supabase
+          .from('orders')
+          .select('*')
+          .eq('buyer_id', buyerId)
+          .order('created_at', { ascending: false });
+
+        if (error) throw error;
+        return data || [];
+      }
+      return [];
+    } catch (error) {
+      console.error('Erro ao buscar pedidos do comprador:', error);
+      return [];
+    }
   };
 
   // Add Comment/Review
@@ -391,6 +494,10 @@ export const ProductProvider = ({ children }) => {
       updateCartQuantity,
       clearCart,
       addComment,
+      createOrder,
+      getSellerOrders,
+      updateOrderStatus,
+      getBuyerOrders,
     }}>
       {children}
     </ProductContext.Provider>

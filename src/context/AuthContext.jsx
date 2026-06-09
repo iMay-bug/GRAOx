@@ -14,6 +14,7 @@ export const AuthProvider = ({ children }) => {
     const saved = localStorage.getItem('darkMode');
     return saved ? JSON.parse(saved) : false;
   });
+  const [temp2FACodes, setTemp2FACodes] = useState({});
 
   // Dark Mode
   useEffect(() => {
@@ -71,117 +72,221 @@ export const AuthProvider = ({ children }) => {
     initAuth();
   }, []);
 
-  // Login or Register (Combined Flow)
-  const login = async (email, password, userType) => {
-    try {
-      if (!supabase) throw new Error('Supabase client not initialized');
+  // --- SEPARATED LOGIN FLOW (SUPABASE ONLY) ---
+  const login = async (email, password) => {
+    const cleanEmail = email.trim().toLowerCase();
+    
+    if (!supabase) throw new Error('Supabase client not initialized');
 
-      // 1. Search for user in database
-      const { data: dbUser, error } = await supabase
-        .from('users')
-        .select('*')
-        .eq('email', email.trim().toLowerCase())
-        .maybeSingle();
+    // 1. Search for user in database
+    const { data: dbUser, error } = await supabase
+      .from('users')
+      .select('*')
+      .eq('email', cleanEmail)
+      .maybeSingle();
 
-      if (error) throw error;
+    if (error) throw error;
+    if (!dbUser) throw new Error('Usuário não encontrado.');
 
-      if (dbUser) {
-        // 2. User exists: verify password
-        if (dbUser.password !== password) {
-          throw new Error('Senha incorreta. Verifique suas credenciais!');
-        }
-        
-        // Log in
-        const userData = {
-          id: dbUser.id,
-          email: dbUser.email,
-          name: dbUser.name,
-          phone: dbUser.phone,
-          bio: dbUser.bio,
-          profileImage: dbUser.profile_image,
-          userType: dbUser.user_type, // Maintain the role registered in DB
-          createdAt: dbUser.created_at,
-        };
-        
-        setUser(userData);
-        localStorage.setItem('user', JSON.stringify(userData));
-        return userData;
-      } else {
-        // 3. User does not exist: Register them automatically!
-        const newId = Math.random().toString(36).substr(2, 9);
-        const newUserEntry = {
-          id: newId,
-          email: email.trim().toLowerCase(),
-          password: password,
-          name: email.split('@')[0],
-          phone: '',
-          bio: 'Olá! Sou novo no AGROx.',
-          profile_image: userType === 'seller' 
-            ? `https://images.unsplash.com/photo-${['1507003211169-0a1dd7228f2d', '1494790108377-be9c29b29330', '1500648767791-00dcc994a43e'][Math.floor(Math.random() * 3)]}?w=200&h=200&fit=crop`
-            : null,
-          user_type: userType,
-        };
-
-        const { data: registeredUser, error: insertError } = await supabase
-          .from('users')
-          .insert([newUserEntry])
-          .select()
-          .single();
-
-        if (insertError) throw insertError;
-
-        const userData = {
-          id: registeredUser.id,
-          email: registeredUser.email,
-          name: registeredUser.name,
-          phone: registeredUser.phone,
-          bio: registeredUser.bio,
-          profileImage: registeredUser.profile_image,
-          userType: registeredUser.user_type,
-          createdAt: registeredUser.created_at,
-        };
-
-        setUser(userData);
-        localStorage.setItem('user', JSON.stringify(userData));
-        return userData;
-      }
-    } catch (err) {
-      console.warn('Supabase DB Login failed, falling back to LocalStorage:', err.message);
-      
-      // FALLBACK TO LOCALSTORAGE
-      const localUsersKey = 'all_registered_users';
-      const localUsers = JSON.parse(localStorage.getItem(localUsersKey) || '[]');
-      const existingLocalUser = localUsers.find(u => u.email === email.trim().toLowerCase());
-      
-      if (existingLocalUser) {
-        if (existingLocalUser.password !== password) {
-          throw new Error('Senha incorreta (Local).');
-        }
-        setUser(existingLocalUser);
-        localStorage.setItem('user', JSON.stringify(existingLocalUser));
-        return existingLocalUser;
-      } else {
-        // Register locally
-        const localId = Math.random().toString(36).substr(2, 9);
-        const newLocalUser = {
-          id: localId,
-          email: email.trim().toLowerCase(),
-          password: password,
-          name: email.split('@')[0],
-          phone: '',
-          bio: 'Olá! Sou novo no AGROx (Local).',
-          profileImage: null,
-          userType,
-          createdAt: new Date(),
-        };
-        localUsers.push(newLocalUser);
-        localStorage.setItem(localUsersKey, JSON.stringify(localUsers));
-        
-        setUser(newLocalUser);
-        localStorage.setItem('user', JSON.stringify(newLocalUser));
-        return newLocalUser;
-      }
+    // 2. User exists: verify password
+    if (dbUser.password !== password) {
+      throw new Error('Senha incorreta. Verifique suas credenciais!');
     }
+
+    const userData = {
+      id: dbUser.id,
+      email: dbUser.email,
+      name: dbUser.name,
+      phone: dbUser.phone,
+      bio: dbUser.bio,
+      profileImage: dbUser.profile_image,
+      userType: dbUser.user_type,
+      twoFactorEnabled: dbUser.two_factor_enabled || false,
+      createdAt: dbUser.created_at,
+    };
+
+    setUser(userData);
+    localStorage.setItem('user', JSON.stringify(userData));
+    return userData;
+  };
+
+  // --- SEPARATED SIGN UP FLOW (SUPABASE ONLY) ---
+  const signUp = async (email, password, name, userType) => {
+    const cleanEmail = email.trim().toLowerCase();
+    
+    if (!supabase) throw new Error('Supabase client not initialized');
+
+    // 1. Check if user already exists in DB
+    const { data: existingUser, error: checkError } = await supabase
+      .from('users')
+      .select('id')
+      .eq('email', cleanEmail)
+      .maybeSingle();
+
+    if (checkError) throw checkError;
+    if (existingUser) {
+      throw new Error('Este e-mail já está cadastrado. Faça login para continuar.');
+    }
+
+    // 2. Insert into DB
+    const newId = Math.random().toString(36).substr(2, 9);
+    const newUserEntry = {
+      id: newId,
+      email: cleanEmail,
+      password: password,
+      name: name.trim() || cleanEmail.split('@')[0],
+      phone: '',
+      bio: 'Olá! Sou novo no AGRO Vendas.',
+      profile_image: null,
+      user_type: userType,
+      two_factor_enabled: false,
+    };
+
+    const { data: registeredUser, error: insertError } = await supabase
+      .from('users')
+      .insert([newUserEntry])
+      .select()
+      .single();
+
+    if (insertError) throw insertError;
+
+    const userData = {
+      id: registeredUser.id,
+      email: registeredUser.email,
+      name: registeredUser.name,
+      phone: registeredUser.phone,
+      bio: registeredUser.bio,
+      profileImage: registeredUser.profile_image,
+      userType: registeredUser.user_type,
+      twoFactorEnabled: false,
+      createdAt: registeredUser.created_at,
+    };
+
+    setUser(userData);
+    localStorage.setItem('user', JSON.stringify(userData));
+    return userData;
+  };
+
+  // --- PASSWORD RECOVERY FLOW ---
+  const requestPasswordRecovery = async (email) => {
+    const cleanEmail = email.trim().toLowerCase();
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    const expires = new Date(Date.now() + 15 * 60 * 1000); // 15 mins
+
+    if (!supabase) throw new Error('Supabase client not initialized');
+
+    // Check if user exists in DB
+    const { data: dbUser, error } = await supabase
+      .from('users')
+      .select('id')
+      .eq('email', cleanEmail)
+      .maybeSingle();
+
+    if (error) throw error;
+    if (!dbUser) throw new Error('E-mail não cadastrado na plataforma.');
+
+    // Update database with recovery token
+    const { error: updateError } = await supabase
+      .from('users')
+      .update({
+        recovery_token: code,
+        recovery_expires: expires.toISOString()
+      })
+      .eq('email', cleanEmail);
+
+    if (updateError) throw updateError;
+
+    // Dispatch event to show notification
+    window.dispatchEvent(new CustomEvent('agro_simulated_email', {
+      detail: { type: 'recovery', email: cleanEmail, code }
+    }));
+
+    return true;
+  };
+
+  const resetPasswordWithToken = async (email, token, newPassword) => {
+    const cleanEmail = email.trim().toLowerCase();
+    
+    if (!supabase) throw new Error('Supabase client not initialized');
+
+    // Check user and token
+    const { data: dbUser, error } = await supabase
+      .from('users')
+      .select('*')
+      .eq('email', cleanEmail)
+      .maybeSingle();
+
+    if (error) throw error;
+    if (!dbUser) throw new Error('Usuário não encontrado.');
+
+    if (dbUser.recovery_token !== token) {
+      throw new Error('Código de recuperação incorreto.');
+    }
+
+    const expiry = new Date(dbUser.recovery_expires);
+    if (expiry < new Date()) {
+      throw new Error('Este código expirou. Solicite um novo código.');
+    }
+
+    // Update password in Supabase
+    const { error: updateError } = await supabase
+      .from('users')
+      .update({
+        password: newPassword,
+        recovery_token: null,
+        recovery_expires: null
+      })
+      .eq('email', cleanEmail);
+
+    if (updateError) throw updateError;
+    return true;
+  };
+
+  // --- 2FA VERIFICATION ---
+  const verify2FACode = async (email, code) => {
+    const cleanEmail = email.trim().toLowerCase();
+    const session = temp2FACodes[cleanEmail];
+
+    if (!session) {
+      throw new Error('Sessão expirada. Tente fazer login novamente.');
+    }
+
+    if (session.code !== code.trim()) {
+      throw new Error('Código de verificação 2FA incorreto.');
+    }
+
+    // Auth Successful! Log user in
+    const userData = session.userData;
+    setUser(userData);
+    localStorage.setItem('user', JSON.stringify(userData));
+
+    // Clear session
+    setTemp2FACodes(prev => {
+      const copy = { ...prev };
+      delete copy[cleanEmail];
+      return copy;
+    });
+
+    return userData;
+  };
+
+  // --- TOGGLE 2FA SETTING ---
+  const toggle2FA = async (userId, enable) => {
+    if (!user) return;
+
+    if (!supabase) throw new Error('Supabase client not initialized');
+
+    const { error } = await supabase
+      .from('users')
+      .update({ two_factor_enabled: enable })
+      .eq('id', userId);
+
+    if (error) throw error;
+
+    // Update active context user
+    const updatedUser = { ...user, twoFactorEnabled: enable };
+    setUser(updatedUser);
+    localStorage.setItem('user', JSON.stringify(updatedUser));
   };
 
   const logout = () => {
@@ -198,6 +303,8 @@ export const AuthProvider = ({ children }) => {
   const updateProfile = async (profileData) => {
     if (!user) return;
 
+    if (!supabase) throw new Error('Supabase client not initialized');
+
     const updatedUser = {
       ...user,
       name: profileData.name,
@@ -206,33 +313,19 @@ export const AuthProvider = ({ children }) => {
       profileImage: profileData.profileImage !== undefined ? profileData.profileImage : user.profileImage,
     };
 
-    try {
-      if (supabase) {
-        // Update user in Supabase
-        const { error } = await supabase
-          .from('users')
-          .update({
-            name: profileData.name,
-            phone: profileData.phone,
-            bio: profileData.bio,
-            profile_image: profileData.profileImage !== undefined ? profileData.profileImage : user.profileImage,
-            updated_at: new Date(),
-          })
-          .eq('id', user.id);
+    // Update user in Supabase
+    const { error } = await supabase
+      .from('users')
+      .update({
+        name: profileData.name,
+        phone: profileData.phone,
+        bio: profileData.bio,
+        profile_image: profileData.profileImage !== undefined ? profileData.profileImage : user.profileImage,
+        updated_at: new Date(),
+      })
+      .eq('id', user.id);
 
-        if (error) throw error;
-      }
-    } catch (err) {
-      console.warn('Failed to update profile in Supabase, updated locally:', err);
-      // Sync local users list fallback
-      const localUsersKey = 'all_registered_users';
-      const localUsers = JSON.parse(localStorage.getItem(localUsersKey) || '[]');
-      const userIndex = localUsers.findIndex(u => u.id === user.id);
-      if (userIndex !== -1) {
-        localUsers[userIndex] = { ...localUsers[userIndex], ...updatedUser };
-        localStorage.setItem(localUsersKey, JSON.stringify(localUsers));
-      }
-    }
+    if (error) throw error;
 
     setUser(updatedUser);
     localStorage.setItem('user', JSON.stringify(updatedUser));
@@ -281,6 +374,7 @@ export const AuthProvider = ({ children }) => {
         user,
         setUser,
         login,
+        signUp,
         logout,
         darkMode,
         toggleDarkMode,
@@ -289,6 +383,10 @@ export const AuthProvider = ({ children }) => {
         adminSession,
         impersonateUser,
         stopImpersonating,
+        requestPasswordRecovery,
+        resetPasswordWithToken,
+        verify2FACode,
+        toggle2FA
       }}
     >
       {children}

@@ -4,7 +4,7 @@ import { X, Edit2 } from 'lucide-react';
 import { ProfileImageUpload } from './ProfileImageUpload';
 
 export const EditProfileModal = ({ isOpen, onClose, onSave }) => {
-  const { user } = useAuth();
+  const { user, toggle2FA } = useAuth();
   const [formData, setFormData] = useState({
     name: user?.name || user?.email.split('@')[0] || '',
     email: user?.email || '',
@@ -118,6 +118,36 @@ export const EditProfileModal = ({ isOpen, onClose, onSave }) => {
               rows="3"
               className="w-full px-4 py-2.5 border border-gray-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:bg-zinc-800 dark:text-white resize-none"
             />
+          </div>
+
+          {/* 2FA Toggle Section */}
+          <div className="border-t border-zinc-150 dark:border-zinc-800 pt-4 mt-4">
+            <h3 className="text-sm font-bold text-zinc-900 dark:text-white uppercase tracking-wider mb-2">
+              Segurança
+            </h3>
+            <div className="flex items-center justify-between bg-zinc-50 dark:bg-zinc-950 p-4 rounded-xl border border-zinc-200/60 dark:border-zinc-800/60">
+              <div>
+                <p className="text-sm font-semibold text-zinc-900 dark:text-white">
+                  Verificação de 2 Etapas (2FA)
+                </p>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                  Exigir código temporário ao fazer login.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => toggle2FA(user.id, !user.twoFactorEnabled)}
+                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${
+                  user?.twoFactorEnabled ? 'bg-emerald-500' : 'bg-zinc-300 dark:bg-zinc-700'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                    user?.twoFactorEnabled ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
           </div>
 
           <div className="flex gap-3 pt-4">

@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { Upload, X, Loader } from 'lucide-react';
 import { uploadProfileImage } from '../lib/supabase';
+import { useAuth } from '../context/AuthContext';
 
 export const ProfileImageUpload = ({ userId, currentImage, onImageChange }) => {
   const [preview, setPreview] = useState(currentImage || null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState(null);
+  const { user, updateProfile } = useAuth();
 
   const handleFileSelect = async (e) => {
     const file = e.target.files?.[0];
@@ -13,7 +15,7 @@ export const ProfileImageUpload = ({ userId, currentImage, onImageChange }) => {
 
     // Validar tipo de arquivo
     if (!file.type.startsWith('image/')) {
-      setError('Por favor, selecione uma imagem válida');
+      setError('Por favor, selecione uma imagem válida (JPG, PNG ou GIF)');
       return;
     }
 
@@ -27,19 +29,41 @@ export const ProfileImageUpload = ({ userId, currentImage, onImageChange }) => {
     setUploading(true);
 
     try {
-      // Mostrar preview local
+      // Mostrar preview local imediatamente
       const reader = new FileReader();
       reader.onload = (e) => {
         setPreview(e.target?.result);
       };
       reader.readAsDataURL(file);
 
-      // Upload para Supabase
+      // Validar que temos um userId
+      if (!userId) {
+        throw new Error('Erro: ID do usuário não encontrado');
+      }
+
+      // Upload para Supabase Storage
+      console.log('Iniciando upload para userId:', userId);
       const imageUrl = await uploadProfileImage(userId, file);
+      console.log('Upload bem-sucedido:', imageUrl);
+      
+      // IMPORTANTE: Atualizar o perfil no banco de dados após upload
+      if (user && updateProfile) {
+        console.log('Atualizando perfil do usuário...');
+        await updateProfile({
+          name: user.name,
+          phone: user.phone,
+          bio: user.bio,
+          profileImage: imageUrl,
+        });
+        console.log('Perfil atualizado com sucesso');
+      }
+      
       onImageChange(imageUrl);
+      setError(null);
     } catch (err) {
-      setError('Erro ao fazer upload da imagem');
+      const errorMessage = err.message || 'Erro desconhecido ao fazer upload';
       console.error('Upload error:', err);
+      setError(`❌ ${errorMessage}`);
     } finally {
       setUploading(false);
     }

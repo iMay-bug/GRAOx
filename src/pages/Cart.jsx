@@ -1,14 +1,73 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useProducts } from '../context/ProductContext';
+import { useAuth } from '../context/AuthContext';
 import { Trash2, ShoppingBag, Truck } from 'lucide-react';
+import { CheckoutModal } from '../components/CheckoutModal';
 
 export const Cart = () => {
-  const { cart, removeFromCart, updateCartQuantity } = useProducts();
+  const { cart, removeFromCart, updateCartQuantity, createOrder } = useProducts();
+  const { user } = useAuth();
+  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
 
   const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
   const shippingTotal = cart.reduce((sum, item) => sum + (item.shipping * item.quantity), 0);
   const total = subtotal + shippingTotal;
+
+  const handleCheckoutConfirm = async (addressData) => {
+    if (!user) {
+      alert('Você precisa estar logado para fazer uma compra');
+      return;
+    }
+
+    try {
+      // Criar um pedido para cada produto no carrinho
+      for (const item of cart) {
+        const orderData = {
+          buyerId: user.id,
+          sellerId: item.seller_id || item.sellerId,
+          productId: item.id,
+          quantity: item.quantity,
+          priceAtPurchase: item.price,
+          shippingCost: addressData.shippingType === 'seller' 
+            ? item.shipping 
+            : addressData.shippingType === 'company'
+            ? item.price * 0.05
+            : 0,
+          totalCost: (item.price * item.quantity) + 
+            (addressData.shippingType === 'seller' 
+              ? item.shipping * item.quantity 
+              : addressData.shippingType === 'company'
+              ? item.price * item.quantity * 0.05
+              : 0),
+          
+          // Dados de entrega
+          street: addressData.address.street,
+          number: addressData.address.number,
+          neighborhood: addressData.address.neighborhood,
+          city: addressData.address.city,
+          state: addressData.address.state,
+          zipCode: addressData.address.zipCode,
+          
+          // Dados pessoais
+          buyerName: addressData.name,
+          buyerPhone: addressData.phone,
+          buyerEmail: addressData.email,
+          
+          shippingType: addressData.shippingType,
+        };
+
+        await createOrder(orderData);
+      }
+
+      // Limpar carrinho (será feito em uma próxima iteração)
+      setIsCheckoutOpen(false);
+      alert('✅ Pedido realizado com sucesso! Os vendedores serão notificados.');
+    } catch (error) {
+      console.error('Erro ao criar pedido:', error);
+      alert('Erro ao processar pedido: ' + error.message);
+    }
+  };
 
   if (cart.length === 0) {
     return (
@@ -149,7 +208,10 @@ export const Cart = () => {
                 </span>
               </div>
 
-              <button className="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3.5 rounded-xl shadow-md hover:shadow-lg transition mb-3">
+              <button 
+                onClick={() => setIsCheckoutOpen(true)}
+                className="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3.5 rounded-xl shadow-md hover:shadow-lg transition mb-3"
+              >
                 Finalizar Compra
               </button>
 
@@ -163,6 +225,13 @@ export const Cart = () => {
           </div>
         </div>
       </div>
+
+      {/* Checkout Modal */}
+      <CheckoutModal 
+        isOpen={isCheckoutOpen}
+        onClose={() => setIsCheckoutOpen(false)}
+        onConfirm={handleCheckoutConfirm}
+      />
     </div>
   );
 };
